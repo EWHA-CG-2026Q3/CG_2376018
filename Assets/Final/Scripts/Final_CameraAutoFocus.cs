@@ -43,9 +43,20 @@ public class Final_CameraAutoFocus : MonoBehaviour
 
     void LateUpdate()
     {
-        if (rail == null || dof == null) return;
-        Vector3 toTarget = rail.LookPoint - transform.position;
-        float d = Mathf.Max(minDistance, Vector3.Dot(toTarget, transform.forward));
+        if (dof == null) return;
+        float d;
+        if (rail != null && rail.enabled)
+        {
+            // 경로 모드: 바라보는 대상까지의 거리
+            Vector3 toTarget = rail.LookPoint - transform.position;
+            d = Mathf.Max(minDistance, Vector3.Dot(toTarget, transform.forward));
+        }
+        else
+        {
+            // 자유 탐험: 화면 가운데로 광선을 쏴서 맞은 곳까지의 거리 (없으면 멀리)
+            d = Physics.Raycast(transform.position, transform.forward, out RaycastHit hit, 80f, ~0, QueryTriggerInteraction.Ignore)
+                ? Mathf.Max(minDistance, hit.distance) : 20f;
+        }
         if (current < 0f || !Application.isPlaying) current = d;
         else current = Mathf.Lerp(current, d, 1f - Mathf.Exp(-focusSmoothing * Time.deltaTime));
         dof.focusDistance.value = current;

@@ -164,6 +164,16 @@ public class Final_CameraRail : MonoBehaviour
         return KeyPos(lookKeys.Length - 1, fallbackFrom);
     }
 
+    // 자유 탐험에서 돌아올 때: 지금 위치에서 가장 가까운 경로 지점부터 이어서 감 (회전은 부드럽게 따라감)
+    public void SnapToNearest(Vector3 worldPos)
+    {
+        if (path == null) return;
+        Vector3 local = path.transform.InverseTransformPoint(worldPos);
+        UnityEngine.Splines.SplineUtility.GetNearestPoint(path.Spline, (Unity.Mathematics.float3)local, out _, out float nearestT);
+        t = Mathf.Clamp01(nearestT);
+        velocity = 0f; autoMode = false; lookYaw = lookPitch = 0f;
+    }
+
     Vector3 KeyPos(int i, Vector3 fallback) => lookKeys[i].target ? lookKeys[i].target.position : fallback + transform.forward;
 
     // 화면 왼쪽 아래 조작 안내 (시연할 때 보는 사람도 알 수 있게). H 키로 숨기기
@@ -175,7 +185,7 @@ public class Final_CameraRail : MonoBehaviour
         string mode = autoMode ? "자동 재생" : "직접 조종";
         GUI.color = new Color(1f, 1f, 1f, 0.75f);
         GUI.Label(new Rect(16, Screen.height - 64, 900, 60),
-            "[" + mode + "]  W/S·↑/↓ 이동   Shift 빠르게   마우스 오른쪽 드래그 둘러보기   Space 자동 재생   R 처음으로   H 안내 숨기기");
+            "[" + mode + "]  W/S·↑/↓ 이동   Shift 빠르게   마우스 오른쪽 드래그 둘러보기   Space 자동 재생   R 처음으로   Tab 자유 탐험   H 안내 숨기기");
     }
 
     // Scene 뷰에 경로와 시선 대상을 표시
