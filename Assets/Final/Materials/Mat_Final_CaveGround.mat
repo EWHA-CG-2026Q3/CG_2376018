@@ -12,7 +12,8 @@ Material:
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
-  m_InvalidKeywords: []
+  m_InvalidKeywords:
+  - _WORLDUV_ON
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
@@ -25,7 +26,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 5b29dc200027144dab323fb69adf9e1b, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
@@ -56,8 +57,12 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _NormalMap:
+        m_Texture: {fileID: 2800000, guid: 8f25811b9fc154546b2875be0914748b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _OcclusionMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 7291858187a404978bef841e224ded40, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _ParallaxMap:
@@ -100,13 +105,16 @@ Material:
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
-    - _GlowRange: 12
+    - _GlowRange: 14
+    - _MapBrightness: 11
     - _Metallic: 0
     - _NoiseScale: 0.4
-    - _OcclusionStrength: 1
+    - _NormalStrength: 0.8
+    - _OcclusionStrength: 0.9
     - _Parallax: 0.005
     - _QueueOffset: 0
     - _ReceiveShadows: 1
+    - _RimPower: 3
     - _Shininess: 16
     - _Smoothness: 0.2
     - _SmoothnessTextureChannel: 0
@@ -118,19 +126,22 @@ Material:
     - _StrataStrength: 0.05
     - _Surface: 0
     - _WorkflowMode: 1
+    - _WorldScale: 0.15
+    - _WorldUV: 1
     - _Wrap: 0.7
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
     - _AmbientBottom: {r: 0.09, g: 0.08, b: 0.14, a: 1}
     - _AmbientTop: {r: 0.24, g: 0.22, b: 0.36, a: 1}
-    - _BaseColor: {r: 0.16, g: 0.14, b: 0.24, a: 1}
+    - _BaseColor: {r: 0.22, g: 0.2, b: 0.32, a: 1}
     - _Color: {r: 0.13725486, g: 0.11764703, b: 0.2156862, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
-    - _GlowColor: {r: 1.36, g: 0.765, b: 2.5500002, a: 1.7}
+    - _GlowColor: {r: 1.6, g: 0.9, b: 3, a: 1}
     - _GlowPosition: {r: 0.5, g: 3, b: 0.5, a: 0}
+    - _RimColor: {r: 0, g: 0, b: 0, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-    - _VariationColor: {r: 0.09, g: 0.08, b: 0.14, a: 1}
+    - _VariationColor: {r: 0.13, g: 0.12, b: 0.2, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &1158921317893125191

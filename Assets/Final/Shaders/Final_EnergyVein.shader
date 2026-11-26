@@ -1,9 +1,4 @@
 // 기말 셰이더 ③ 에너지 빛줄기 (벽을 타고 포털로 흐르는 빛)
-// - Spline Extrude 메시의 UV.y = 경로 시작점부터의 거리(m) 를 이용해,
-//   빛 덩어리(pulse)가 경로 끝(포털) 쪽으로 흘러가게 함
-// - 바탕은 은은하게 빛나는 관, 그 위로 밝은 펄스가 지나감. 끝으로 갈수록 조금씩 더 밝아짐(에너지가 모임)
-// - 빛 계산: 주광 + 동굴 점광들(Forward+ 루프)에 대한 Half-Lambert 확산광으로 관 표면 명암을 넣고,
-//   프레넬로 가장자리를 밝혀 둥근 관처럼 보이게 함. 발광은 HDR 이라 Bloom 으로 번짐
 Shader "CG/Final_EnergyVein"
 {
     Properties
@@ -75,11 +70,11 @@ Shader "CG/Final_EnergyVein"
 
                 // 흐르는 펄스: 거리 s 를 시간만큼 뒤로 밀면 펄스가 앞(끝)으로 이동
                 float s = i.uv.y;
-                float phase = frac((s - _Time.y * _PulseSpeed) / _PulseSpacing);      // 0~1, 펄스 하나 안에서의 위치
-                float pulse = smoothstep(_PulseLength / _PulseSpacing, 0, phase);      // 앞쪽은 날카롭고 뒤로 꼬리가 짧게
+                float phase = frac((s - _Time.y * _PulseSpeed) / _PulseSpacing);   // 0~1, 펄스 하나 안에서의 위치
+                float pulse = smoothstep(_PulseLength / _PulseSpacing, 0, phase);   // 앞쪽은 날카롭고 뒤로 꼬리가 짧게
                 pulse *= pulse;
 
-                float toEnd = saturate(s / max(_TotalLength, 0.01));                   // 끝(포털)에 가까울수록 1
+                float toEnd = saturate(s / max(_TotalLength, 0.01));   // 끝(포털)에 가까울수록 1
                 float boost = 1 + _EndBoost * toEnd;
                 float rim = pow(1 - saturate(dot(N, V)), _RimPower);
 

@@ -2,10 +2,6 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // 벽·천장에서 자라난 수정 덩어리를 코드로 만든다.
-// - 수정 기둥(육각기둥 + 뾰족한 끝) 여러 개를, 로컬 +Y(벽에서 튀어나오는 방향)를 중심으로 한 원뿔 안에서
-//   무작위 방향·길이·굵기로 배치해 한 덩어리 메시로 합친다. seed 가 같으면 항상 같은 모양.
-// - 면마다 정점을 따로 만들고(정점 분할) 면 normal 을 외적으로 직접 계산 → 각진 수정 느낌
-// - UV: u 는 기둥 둘레, v 는 기둥 길이 방향(0=뿌리, 1=끝) → 셰이더에서 끝으로 갈수록 밝게 쓸 수 있음
 [ExecuteAlways]
 [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
 public class Final_CrystalClusterMesh : MonoBehaviour
@@ -14,9 +10,9 @@ public class Final_CrystalClusterMesh : MonoBehaviour
     [Range(1, 24)] public int shardCount = 7;
     public Vector2 lengthRange = new Vector2(0.8f, 2.6f);
     public Vector2 radiusRange = new Vector2(0.12f, 0.32f);
-    [Range(0, 80)] public float spreadAngle = 45f;      // 덩어리가 퍼지는 각도
-    public float baseSpread = 0.6f;                      // 뿌리들이 퍼져 있는 반경
-    [Range(0.1f, 0.6f)] public float tipFraction = 0.28f; // 기둥 길이 중 뾰족한 끝 부분의 비율
+    [Range(0, 80)] public float spreadAngle = 45f;   // 덩어리가 퍼지는 각도
+    public float baseSpread = 0.6f;   // 뿌리들이 퍼져 있는 반경
+    [Range(0.1f, 0.6f)] public float tipFraction = 0.28f;
 
     Mesh mesh;
 
@@ -65,7 +61,6 @@ public class Final_CrystalClusterMesh : MonoBehaviour
             {
                 float u0 = (float)i / sides, u1 = (float)(i + 1) / sides;
                 // 옆면 (사각형)
-                // 감는 순서: 뿌리 i → 어깨 i → 어깨 i+1 → 뿌리 i+1  (normal 이 기둥 바깥을 향함)
                 Quad(v, n, uv, t, Ring(root, i, rad * 0.9f), Ring(shoulder, i, rad), Ring(shoulder, i + 1, rad), Ring(root, i + 1, rad * 0.9f),
                      new Vector2(u0, 0), new Vector2(u0, 1f - tipFraction), new Vector2(u1, 1f - tipFraction), new Vector2(u1, 0));
                 // 뾰족한 끝 (삼각형)
@@ -85,7 +80,7 @@ public class Final_CrystalClusterMesh : MonoBehaviour
         return new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d;
     }
 
-    // 면 normal = (b-a)×(c-a). 호출하는 쪽에서 바깥을 향하도록 꼭짓점 순서를 넘김
+    // 면 normal
     static void Quad(List<Vector3> v, List<Vector3> n, List<Vector2> uv, List<int> t, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud)
     {
         Vector3 fn = Vector3.Cross(b - a, c - a).normalized;

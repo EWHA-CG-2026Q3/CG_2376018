@@ -2,24 +2,19 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // 동굴 입구의 아치를 "베지어 곡면"으로 만든다.
-// - 가로(u) 7개 × 깊이(v) 4개 제어점 격자 = 가로로 3차 베지어 2조각(왼쪽/오른쪽 반 아치, 가운데 점 공유) × 깊이로 3차 베지어 1조각
-// - 곡면 위 점 P(u,v) = Σ Σ B_i(u) B_j(v) · 제어점[i,j]   (B = 3차 번스타인 다항식)
-// - normal은 편미분 ∂P/∂u × ∂P/∂v 로 직접 계산
-// - 표면에 Perlin 노이즈를 normal 방향으로 더해 울퉁불퉁한 바위 느낌을 내고
-// - 안쪽 면 + 두께만큼 띄운 바깥 면 + 앞/뒤 테두리 면으로 두께 있는 아치를 만든다.
 [ExecuteAlways]
 [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
 public class Final_ArchSurfaceMesh : MonoBehaviour
 {
     [Header("아치 크기 (제어점 격자를 자동으로 만들 때 사용)")]
-    [SerializeField] float halfWidth = 4f;     // 바닥에서 아치 다리 사이 거리의 절반
-    [SerializeField] float height = 6f;        // 바닥에서 아치 꼭대기까지
-    [SerializeField] float depth = 3f;         // 입구 터널의 깊이 (Z)
-    [SerializeField] float middleBulge = 0.35f;// 깊이 방향 가운데 두 줄을 바깥으로 부풀리는 정도
+    [SerializeField] float halfWidth = 4f;
+    [SerializeField] float height = 6f;   // 바닥에서 아치 꼭대기까지
+    [SerializeField] float depth = 3f;   // 입구 터널의 깊이 (Z)
+    [SerializeField] float middleBulge = 0.35f;
 
     [Header("해상도")]
     [SerializeField, Range(4, 128)] int uResolution = 48;   // 아치를 따라
-    [SerializeField, Range(2, 64)] int vResolution = 12;    // 깊이를 따라
+    [SerializeField, Range(2, 64)] int vResolution = 12;   // 깊이를 따라
 
     [Header("바위 표면")]
     [SerializeField] float thickness = 0.7f;
@@ -30,7 +25,7 @@ public class Final_ArchSurfaceMesh : MonoBehaviour
     [Header("UV")]
     [SerializeField] Vector2 uvTiling = new Vector2(4f, 1.5f);
 
-    // 제어점 격자 [u 7개, v 4개] — 비어 있으면 위 크기 값으로 자동 생성
+    // 제어점 격자 [u 7개, v 4개]
     [SerializeField] Vector3[] controlGrid = new Vector3[0];
     const int CU = 7, CV = 4;
 
@@ -41,7 +36,7 @@ public class Final_ArchSurfaceMesh : MonoBehaviour
     {
         mesh = new Mesh { name = "Final_ArchSurface" };
         GetComponent<MeshFilter>().sharedMesh = mesh;
-        Build();          // 활성화되는 즉시 만든다 (편집 모드에서는 Update가 바로 불리지 않을 수 있음)
+        Build();
         dirty = false;
     }
 
@@ -58,7 +53,7 @@ public class Final_ArchSurfaceMesh : MonoBehaviour
     void EnsureGrid()
     {
         if (controlGrid != null && controlGrid.Length == CU * CV) return;
-        // 반 아치 하나를 3차 베지어로: 1/4 타원 근사. k ≈ 0.5523 은 원을 베지어로 근사할 때 쓰는 값
+        // 반 아치 하나를 3차 베지어로
         const float k = 0.5523f;
         float W = halfWidth, H = height;
         Vector2[] arch =
@@ -74,7 +69,7 @@ public class Final_ArchSurfaceMesh : MonoBehaviour
             for (int i = 0; i < CU; i++)
             {
                 Vector2 p = arch[i];
-                if (middle && i != 0 && i != CU - 1)                 // 다리(바닥 점)는 그대로 두고 위쪽만 부풀림
+                if (middle && i != 0 && i != CU - 1)
                     p += p.normalized * middleBulge;
                 controlGrid[j * CU + i] = new Vector3(p.x, p.y, z);
             }
@@ -91,10 +86,10 @@ public class Final_ArchSurfaceMesh : MonoBehaviour
 
     readonly float[] bu = new float[4], dbu = new float[4], bv = new float[4], dbv = new float[4];
 
-    // u: 0~1 (아치 왼쪽 다리 → 꼭대기 → 오른쪽 다리), v: 0~1 (앞 → 뒤)
+    // u: 왼쪽 다리 0 ~ 오른쪽 다리 1, v: 앞 0 ~ 뒤 1
     void Evaluate(float u, float v, out Vector3 P, out Vector3 dPdu, out Vector3 dPdv)
     {
-        // 가로는 2조각: u<0.5 는 제어점 0~3, u≥0.5 는 제어점 3~6
+        // 가로는 2조각
         int seg = u < 0.5f ? 0 : 1;
         float lu = seg == 0 ? u * 2f : (u - 0.5f) * 2f;
         Bernstein(lu, bu, dbu);
@@ -105,7 +100,7 @@ public class Final_ArchSurfaceMesh : MonoBehaviour
             {
                 Vector3 c = controlGrid[j * CU + seg * 3 + i];
                 P += bu[i] * bv[j] * c;
-                dPdu += dbu[i] * bv[j] * c * 2f;   // lu = 2u 이므로 연쇄 법칙으로 ×2
+                dPdu += dbu[i] * bv[j] * c * 2f;
                 dPdv += bu[i] * dbv[j] * c;
             }
     }
@@ -125,7 +120,7 @@ public class Final_ArchSurfaceMesh : MonoBehaviour
         var inner = new Vector3[nu * nv];
         var innerN = new Vector3[nu * nv];
         var uv = new Vector2[nu * nv];
-        Vector3 axis = new Vector3(0, height * 0.45f, 0);   // 아치 안쪽 중심 근처: 안쪽 normal 방향 판단용
+        Vector3 axis = new Vector3(0, height * 0.45f, 0);
 
         for (int j = 0; j < nv; j++)
             for (int i = 0; i < nu; i++)
@@ -134,7 +129,7 @@ public class Final_ArchSurfaceMesh : MonoBehaviour
                 Evaluate(u, v, out Vector3 P, out Vector3 du, out Vector3 dv);
                 Vector3 n = Vector3.Cross(du, dv).normalized;
                 Vector3 toAxis = new Vector3(axis.x - P.x, axis.y - P.y, 0);
-                if (Vector3.Dot(n, toAxis) < 0) n = -n;          // 안쪽 면 normal은 터널 안쪽을 향하게
+                if (Vector3.Dot(n, toAxis) < 0) n = -n;
                 // 다리 끝(바닥)과 앞뒤 가장자리로 갈수록 노이즈를 줄여 바닥·테두리가 깔끔하게
                 float fade = Mathf.Clamp01(Mathf.Min(P.y, 1.2f) / 1.2f);
                 P += n * Noise(P) * noiseAmplitude * fade;
@@ -146,12 +141,12 @@ public class Final_ArchSurfaceMesh : MonoBehaviour
         var verts = new List<Vector3>();
         var uvs = new List<Vector2>();
         var tris = new List<int>();
-        var wantN = new List<Vector3>();   // 삼각형이 향해야 할 방향 (감는 순서 맞추기용)
+        var wantN = new List<Vector3>();
 
-        // ① 안쪽 면
+        // 안쪽 면
         int baseIn = verts.Count;
         verts.AddRange(inner); uvs.AddRange(uv);
-        // ② 바깥 면: 안쪽 면을 normal 반대(바깥)로 두께만큼 띄움
+        // 바깥 면: 안쪽 면을 normal 반대(바깥)로 두께만큼 띄움
         int baseOut = verts.Count;
         for (int k = 0; k < inner.Length; k++)
         {
@@ -167,7 +162,7 @@ public class Final_ArchSurfaceMesh : MonoBehaviour
                 AddQuad(verts, tris, baseOut + a, baseOut + b, baseOut + d, baseOut + c, -nIn);
             }
 
-        // ③ 앞(v=0)과 뒤(v=1) 테두리: 안쪽 가장자리와 바깥 가장자리를 잇는 띠 (모서리가 각지도록 정점을 새로 만듦)
+        // 앞(v=0)과 뒤(v=1) 테두리
         for (int side = 0; side < 2; side++)
         {
             int j = side == 0 ? 0 : vResolution;
@@ -190,12 +185,12 @@ public class Final_ArchSurfaceMesh : MonoBehaviour
         mesh.SetVertices(verts);
         mesh.SetUVs(0, uvs);
         mesh.SetTriangles(tris, 0);
-        mesh.RecalculateNormals();   // 노이즈로 휜 표면의 최종 normal (같은 면 안에서는 정점을 공유하므로 부드럽게)
+        mesh.RecalculateNormals();
         mesh.RecalculateTangents();
         mesh.RecalculateBounds();
     }
 
-    // 사각형 a-b-c-d 를 삼각형 2개로. 원하는 normal 방향(want)을 보고 감는 순서를 정한다.
+    // 사각형 a-b-c-d 를 삼각형 2개로
     static void AddQuad(List<Vector3> v, List<int> t, int a, int b, int c, int d, Vector3 want)
     {
         Vector3 geo = Vector3.Cross(v[b] - v[a], v[c] - v[a]);   // Unity 규칙: 이 방향이 앞면

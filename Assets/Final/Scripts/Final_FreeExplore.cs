@@ -1,12 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// 자유 탐험 모드: Tab 으로 경로 모드(Final_CameraRail) ↔ 자유 탐험을 바꾼다.
-//   W/A/S/D : 앞/왼쪽/뒤/오른쪽     Q/E : 아래/위     Shift : 빠르게
-//   마우스 : 둘러보기 (커서 고정)     Esc : 커서 풀기 (화면 클릭하면 다시 고정)
-// - 벽·바위를 뚫지 않도록 SphereCast 로 앞을 확인하고, 부딪히면 벽면을 따라 미끄러지게 함
-// - 동굴 영역(boundsMin~boundsMax) 밖으로는 나가지 않음
-// - 경로 모드로 돌아갈 때는 지금 위치에서 가장 가까운 경로 지점으로 이어서 감
+// 자유 탐험 (Tab, WASD + 마우스)
 [RequireComponent(typeof(Camera))]
 public class Final_FreeExplore : MonoBehaviour
 {
@@ -16,26 +11,28 @@ public class Final_FreeExplore : MonoBehaviour
     public float moveSpeed = 3f;
     public float fastMultiplier = 2.5f;
     public float acceleration = 8f;
-    public float collisionRadius = 0.45f;     // 카메라를 이 반지름의 공으로 보고 충돌 검사
-    public Vector3 boundsMin = new Vector3(-15f, 0.6f, -32f);
-    public Vector3 boundsMax = new Vector3(15f, 14f, 40f);
+    public float collisionRadius = 0.45f;
+    public Vector3 boundsMin = new Vector3(-40f, 0.6f, -85f);
+    public Vector3 boundsMax = new Vector3(40f, 20f, 40f);
 
     [Header("시선")]
-    public float mouseSensitivity = 0.12f;    // 도/픽셀
+    public float mouseSensitivity = 0.12f;   // 도/픽셀
     public float maxPitch = 80f;
 
     public bool IsActive { get; private set; }
 
     float yaw, pitch;
     Vector3 velocity;
+    SphereCollider probe;
 
     void Start()
     {
         if (rail == null) rail = GetComponent<Final_CameraRail>();
         SyncMeshColliders();
+        Physics.queriesHitBackfaces = true;   // 벽 뒷면도 막기
     }
 
-    // 코드로 만드는 메시(아치 등)는 Play 할 때마다 새로 만들어지므로, MeshCollider 가 지금 메시를 쓰도록 맞춰 줌
+    // Play 때 새로 만든 메시를 콜라이더에 다시 연결
     static void SyncMeshColliders()
     {
         foreach (var mc in FindObjectsByType<MeshCollider>(FindObjectsSortMode.None))
@@ -58,7 +55,6 @@ public class Final_FreeExplore : MonoBehaviour
         if (kb.escapeKey.wasPressedThisFrame) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
         if (mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
 
-        // ── 시선 ──
         if (mouse != null && Cursor.lockState == CursorLockMode.Locked)
         {
             Vector2 d = mouse.delta.ReadValue();
@@ -67,7 +63,6 @@ public class Final_FreeExplore : MonoBehaviour
         }
         transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
 
-        // ── 이동: 바라보는 방향 기준 (앞/뒤는 수평으로만 → 위를 보고 걸어도 하늘로 날아가지 않음) ──
         Vector3 forward = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
         Vector3 right = Quaternion.Euler(0f, yaw, 0f) * Vector3.right;
         Vector3 input = Vector3.zero;
@@ -85,9 +80,10 @@ public class Final_FreeExplore : MonoBehaviour
         transform.position = MoveWithCollision(transform.position, velocity * Time.deltaTime);
     }
 
-    // 이동하려는 방향으로 공을 쏴서(SphereCast) 막히면 벽면 방향 성분을 빼고 미끄러짐. 최대 3번 반복
+    // 이동하려는 방향으로 공을 쏴서(SphereCast) 막히면 벽면 방향 성분을 빼고 미끄러짐
     Vector3 MoveWithCollision(Vector3 pos, Vector3 delta)
     {
+        pos = PushOut(pos);
         for (int i = 0; i < 3 && delta.sqrMagnitude > 1e-8f; i++)
         {
             float dist = delta.magnitude;
@@ -97,13 +93,42 @@ public class Final_FreeExplore : MonoBehaviour
                 float allowed = Mathf.Max(0f, hit.distance - 0.02f);
                 pos += dir * allowed;
                 Vector3 remain = delta - dir * allowed;
-                delta = remain - Vector3.Dot(remain, hit.normal) * hit.normal;   // 벽면을 따라 미끄러지는 성분만 남김
+                delta = remain - Vector3.Dot(remain, hit.normal) * hit.normal;
             }
             else { pos += delta; delta = Vector3.zero; }
         }
         pos.x = Mathf.Clamp(pos.x, boundsMin.x, boundsMax.x);
         pos.y = Mathf.Clamp(pos.y, boundsMin.y, boundsMax.y);
         pos.z = Mathf.Clamp(pos.z, boundsMin.z, boundsMax.z);
+        return PushOut(pos);
+    }
+
+    // CameraRail 에서 A/D 로 호출
+    public void SetMode(bool on) { if (on != IsActive) SetActive(on); }
+
+    // 벽에 파고들었으면 밖으로 밀어냄
+    Vector3 PushOut(Vector3 pos)
+    {
+        if (probe == null)
+        {
+            var g = new GameObject("CollisionProbe") { hideFlags = HideFlags.HideAndDontSave };
+            probe = g.AddComponent<SphereCollider>();
+            probe.isTrigger = true;
+        }
+        probe.radius = collisionRadius;
+        for (int k = 0; k < 3; k++)
+        {
+            bool moved = false;
+            foreach (var c in Physics.OverlapSphere(pos, collisionRadius, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (Physics.ComputePenetration(probe, pos, Quaternion.identity, c, c.transform.position, c.transform.rotation, out Vector3 d, out float depth))
+                {
+                    pos += d * (depth + 0.01f);
+                    moved = true;
+                }
+            }
+            if (!moved) break;
+        }
         return pos;
     }
 
@@ -113,6 +138,7 @@ public class Final_FreeExplore : MonoBehaviour
         velocity = Vector3.zero;
         if (on)
         {
+            SyncMeshColliders();   // 바위 스크립트가 Start 에서 메시를 바꾸므로 다시 맞춤
             Vector3 e = transform.rotation.eulerAngles;   // 지금 보던 방향에서 이어서 시작
             yaw = e.y; pitch = e.x > 180f ? e.x - 360f : e.x;
             if (rail) rail.enabled = false;
@@ -127,6 +153,7 @@ public class Final_FreeExplore : MonoBehaviour
 
     void OnDisable()
     {
+        if (probe != null) Destroy(probe.gameObject);
         if (IsActive) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
     }
 

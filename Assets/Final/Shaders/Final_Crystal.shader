@@ -1,12 +1,4 @@
 // 기말 셰이더 ① 수정(Crystal)
-// 빛 계산을 직접 작성:
-//  - 주광 + 동굴의 점광들(Forward+ 클러스터 루프)을 모두 반복하며
-//    · Wrap 확산광: 빛이 수정 안으로 살짝 스며들어 어두운 면도 완전히 검지 않게
-//    · Blinn-Phong 반사광: N·H 의 거듭제곱
-//    · 투과광: 빛이 수정 뒤에서 비칠 때(V·-L) 반대편이 밝아지는 효과
-//  - 프레넬: 비스듬히 보이는 가장자리일수록 테두리 색이 강해지고 무지개빛(iridescence)이 돎
-//  - 발광이 시간에 따라 숨 쉬듯 밝아졌다 어두워짐
-//  - (포털용) UV.x 를 따라 빛줄기가 흐르는 효과
 Shader "CG/Final_Crystal"
 {
     Properties
@@ -87,21 +79,21 @@ Shader "CG/Final_Crystal"
                 return o;
             }
 
-            // 빛 하나에 대한 수정의 반응 (확산 + 반사 + 투과). 주광과 점광이 같은 함수를 씀
+            // 빛 하나에 대한 수정의 반응
             void ShadeLight(Light light, float3 N, float3 V, float3 surface, inout float3 diffuseSum, inout float3 specSum)
             {
                 float3 L = light.direction;
                 float3 radiance = light.color * light.distanceAttenuation * light.shadowAttenuation;
 
                 float NdotL = dot(N, L);
-                float wrapped = saturate((NdotL + _Wrap) / (1 + _Wrap));          // Wrap 확산광
+                float wrapped = saturate((NdotL + _Wrap) / (1 + _Wrap));   // Wrap 확산광
                 diffuseSum += surface * wrapped * radiance;
 
-                float3 H = normalize(L + V);                                        // Blinn-Phong 반쪽 벡터
+                float3 H = normalize(L + V);   // Blinn-Phong 반쪽 벡터
                 float spec = pow(saturate(dot(N, H)), _Shininess) * _SpecStrength;
                 specSum += spec * radiance;
 
-                float back = pow(saturate(dot(V, -L)), 4) * _Translucency;          // 빛이 수정 뒤에서 비칠 때
+                float back = pow(saturate(dot(V, -L)), 4) * _Translucency;   // 빛이 수정 뒤에서 비칠 때
                 specSum += back * surface * radiance;
             }
 
@@ -117,13 +109,13 @@ Shader "CG/Final_Crystal"
 
                 float3 diffuseSum = 0, specSum = 0;
 
-                // ① 주광 (그림자 포함)
+                // 주광 (그림자 포함)
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 ShadeLight(GetMainLight(shadowCoord), N, V, surface, diffuseSum, specSum);
 
-                // ② 추가 광원들: 동굴의 보라/청록 점광 — Forward+ 클러스터 루프
+                // 추가 광원들
             #if defined(_ADDITIONAL_LIGHTS)
-                InputData inputData = (InputData)0;                 // LIGHT_LOOP_BEGIN 매크로가 쓰는 변수
+                InputData inputData = (InputData)0;
                 inputData.positionWS = input.positionWS;
                 inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
                 uint lightCount = GetAdditionalLightsCount();
@@ -133,15 +125,15 @@ Shader "CG/Final_Crystal"
                 LIGHT_LOOP_END
             #endif
 
-                // ③ 프레넬 테두리 + 무지개빛: N·V 와 시간으로 색상환을 돌림
+                // 프레넬 테두리 + 무지개빛: N·V 와 시간으로 색상환을 돌림
                 float3 rainbow = 0.5 + 0.5 * cos(6.2832 * (NdotV * 1.5 + _Time.y * 0.05 + float3(0, 0.33, 0.67)));
                 float3 rim = fresnel * (_RimColor.rgb + rainbow * _Iridescence);
 
-                // ④ 숨 쉬는 발광 (높이마다 위상이 달라 아래→위로 물결치듯)
+                // 숨 쉬는 발광 (높이마다 위상이 달라 아래→위로 물결치듯)
                 float pulse = 1 + _PulseAmount * sin(_Time.y * _PulseSpeed + input.positionWS.y * 2);
                 float3 emission = _EmissionColor.rgb * pulse;
 
-                // ⑤ UV.x 를 따라 흐르는 빛줄기 (포털 고리용, Flow Strength 0이면 꺼짐)
+                // UV.x 를 따라 흐르는 빛줄기
                 float band = pow(0.5 + 0.5 * cos(6.2832 * (input.uv.x - _Time.y * _FlowSpeed)), _FlowSharpness);
                 float3 flow = band * _FlowColor.rgb * _FlowStrength;
 
