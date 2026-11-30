@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
 public class Final_MountainMesh : MonoBehaviour
 {
-    public enum Mode { Mountain, Surround }
+    public enum Mode { Mountain, Surround, Ceiling, BackWall }
     public Mode mode = Mode.Mountain;
     public int seed = 7;
     public float groundY = -0.8f;
@@ -31,6 +31,14 @@ public class Final_MountainMesh : MonoBehaviour
     public Vector2 flatZ = new Vector2(-88f, 58f);
     public float surroundExtent = 300f, surroundCell = 7.5f;
     public float surroundHeight = 55f, surroundRamp = 170f;
+
+    [Header("Cave (동굴 안쪽 천장·뒷벽)")]
+    public float caveHalfWidth = 15.4f;
+    public Vector2 caveZ = new Vector2(-8.6f, 41.6f);
+    public float ceilingY = 15.2f;
+    public float wallDrop = 5.5f;   // 벽 쪽으로 갈수록 천장이 내려오는 높이
+    public float caveRough = 1.8f;
+    public float caveCell = 1.4f;
 
     Mesh mesh;
     readonly List<Vector3> V = new List<Vector3>();
@@ -111,7 +119,10 @@ public class Final_MountainMesh : MonoBehaviour
     void Build()
     {
         V.Clear(); N.Clear(); UV.Clear(); T.Clear();
-        if (mode == Mode.Mountain) BuildMountain(); else BuildSurround();
+        if (mode == Mode.Mountain) BuildMountain();
+        else if (mode == Mode.Surround) BuildSurround();
+        else if (mode == Mode.Ceiling) BuildCeiling();
+        else BuildBackWall();
         mesh.Clear();
         mesh.indexFormat = IndexFormat.UInt32;
         mesh.SetVertices(V); mesh.SetNormals(N); mesh.SetUVs(0, UV); mesh.SetTriangles(T, 0);
@@ -179,15 +190,56 @@ public class Final_MountainMesh : MonoBehaviour
         Grid(grid, n + 1, n + 1);
     }
 
+    // 천장: 가운데가 높고 벽 쪽으로 둥글게 내려오는 아치 + 울퉁불퉁한 노이즈
+    float CeilingHeight(float x, float z)
+    {
+        float u = Mathf.Clamp01(Mathf.Abs(x) / caveHalfWidth);
+        float bumps = caveRough * (Fbm(x, z, 0.16f, 3) - 0.35f) + 1.2f * Ridge(x, z, 0.09f);
+        return ceilingY - wallDrop * Mathf.Pow(u, 2.2f) - bumps;
+    }
+
+    void BuildCeiling()
+    {
+        int nx = Mathf.CeilToInt(2f * (caveHalfWidth + 1f) / caveCell), nz = Mathf.CeilToInt((caveZ.y - caveZ.x) / caveCell);
+        var grid = new Vector3[nx + 1, nz + 1];
+        for (int i = 0; i <= nx; i++)
+            for (int j = 0; j <= nz; j++)
+            {
+                float x = -caveHalfWidth - 1f + i * caveCell, z = caveZ.x + j * caveCell;
+                grid[i, j] = new Vector3(x, CeilingHeight(x, z), z);
+            }
+        Grid(grid, nx + 1, nz + 1, Vector3.down);
+    }
+
+    // 뒷벽: 모서리와 위쪽일수록 앞으로 튀어나와 상자 모서리를 둥글게 가림
+    void BuildBackWall()
+    {
+        float top = ceilingY + 1f;
+        int nx = Mathf.CeilToInt(2f * (caveHalfWidth + 1f) / caveCell), ny = Mathf.CeilToInt((top - groundY) / caveCell);
+        var grid = new Vector3[nx + 1, ny + 1];
+        for (int i = 0; i <= nx; i++)
+            for (int j = 0; j <= ny; j++)
+            {
+                float x = -caveHalfWidth - 1f + i * caveCell, y = groundY - 0.3f + j * caveCell;
+                float u = Mathf.Clamp01(Mathf.Abs(x) / caveHalfWidth), v = Mathf.Clamp01((y - groundY) / (top - groundY));
+                float bulge = 5f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1f, u)) + 4f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.6f, 1f, v))
+                            + caveRough * 1.4f * Fbm(x + 40f, y, 0.2f, 3);
+                grid[i, j] = new Vector3(x, y, caveZ.y - bulge);
+            }
+        Grid(grid, nx + 1, ny + 1, Vector3.back);
+    }
+
+    void Grid(Vector3[,] g, int nx, int nz) { Grid(g, nx, nz, Vector3.up); }
+
     // 격자 칸마다 삼각형 2개. 대각선 방향을 번갈아 바꿔 무늬가 덜 반복되게
-    void Grid(Vector3[,] g, int nx, int nz)
+    void Grid(Vector3[,] g, int nx, int nz, Vector3 facing)
     {
         for (int i = 0; i < nx - 1; i++)
             for (int j = 0; j < nz - 1; j++)
             {
                 Vector3 a = g[i, j], b = g[i + 1, j], c = g[i, j + 1], d = g[i + 1, j + 1];
-                if (((i + j) & 1) == 0) { Tri(a, c, b, Vector3.up); Tri(b, c, d, Vector3.up); }
-                else { Tri(a, c, d, Vector3.up); Tri(a, d, b, Vector3.up); }
+                if (((i + j) & 1) == 0) { Tri(a, c, b, facing); Tri(b, c, d, facing); }
+                else { Tri(a, c, d, facing); Tri(a, d, b, facing); }
             }
     }
 

@@ -14,6 +14,7 @@ public class Final_PortalAwaken : MonoBehaviour
     public Renderer ring;
     public Light portalLight;
     public Renderer[] veins;
+    public Renderer swirl;
 
     [Header("세기 (평소 → 깨어남)")]
     public Vector2 vortexPlayRate = new Vector2(1f, 2.6f);
@@ -22,21 +23,24 @@ public class Final_PortalAwaken : MonoBehaviour
     public Vector2 lightIntensity = new Vector2(8f, 22f);
     public Vector2 veinPulseSpeed = new Vector2(2.2f, 6f);
     public Vector2 veinBoost = new Vector2(1.2f, 3f);
+    public Vector2 swirlIntensity = new Vector2(0.5f, 1.8f);
 
     public float Awake01 { get; private set; }
 
-    MaterialPropertyBlock ringBlock, veinBlock;
+    MaterialPropertyBlock ringBlock, veinBlock, swirlBlock;
     Color ringBaseEmission;
     static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
     static readonly int FlowSpeedId = Shader.PropertyToID("_FlowSpeed");
     static readonly int PulseSpeedId = Shader.PropertyToID("_PulseSpeed");
     static readonly int EndBoostId = Shader.PropertyToID("_EndBoost");
+    static readonly int IntensityId = Shader.PropertyToID("_Intensity");
 
     void Start()
     {
         if (viewer == null && Camera.main != null) viewer = Camera.main.transform;
         ringBlock = new MaterialPropertyBlock();
         veinBlock = new MaterialPropertyBlock();
+        swirlBlock = new MaterialPropertyBlock();
         if (ring != null) ringBaseEmission = ring.sharedMaterial.GetColor(EmissionId);
     }
 
@@ -56,6 +60,13 @@ public class Final_PortalAwaken : MonoBehaviour
             ringBlock.SetColor(EmissionId, ringBaseEmission * Mathf.Lerp(ringEmission.x, ringEmission.y, a));
             ringBlock.SetFloat(FlowSpeedId, Mathf.Lerp(ringFlowSpeed.x, ringFlowSpeed.y, a));
             ring.SetPropertyBlock(ringBlock);
+        }
+
+        if (swirl != null)
+        {
+            swirl.GetPropertyBlock(swirlBlock);
+            swirlBlock.SetFloat(IntensityId, Mathf.Lerp(swirlIntensity.x, swirlIntensity.y, a));
+            swirl.SetPropertyBlock(swirlBlock);
         }
 
         if (portalLight != null) portalLight.intensity = Mathf.Lerp(lightIntensity.x, lightIntensity.y, a);
