@@ -42,7 +42,6 @@ public class Final_MountainMesh : MonoBehaviour
 
     Mesh mesh;
     readonly List<Vector3> V = new List<Vector3>();
-    readonly List<Vector3> N = new List<Vector3>();
     readonly List<Vector2> UV = new List<Vector2>();
     readonly List<int> T = new List<int>();
 
@@ -118,14 +117,15 @@ public class Final_MountainMesh : MonoBehaviour
 
     void Build()
     {
-        V.Clear(); N.Clear(); UV.Clear(); T.Clear();
+        V.Clear(); UV.Clear(); T.Clear();
         if (mode == Mode.Mountain) BuildMountain();
         else if (mode == Mode.Surround) BuildSurround();
         else if (mode == Mode.Ceiling) BuildCeiling();
         else BuildBackWall();
         mesh.Clear();
         mesh.indexFormat = IndexFormat.UInt32;
-        mesh.SetVertices(V); mesh.SetNormals(N); mesh.SetUVs(0, UV); mesh.SetTriangles(T, 0);
+        mesh.SetVertices(V); mesh.SetUVs(0, UV); mesh.SetTriangles(T, 0);
+        mesh.RecalculateNormals();
         mesh.RecalculateTangents();
         mesh.RecalculateBounds();
     }
@@ -245,7 +245,7 @@ public class Final_MountainMesh : MonoBehaviour
 
     void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 facing) { Tri(a, b, c, facing); Tri(a, c, d, facing); }
 
-    // 정점 분할: 삼각형마다 정점 3개 + 면 normal
+    // 정점 분할: 삼각형마다 정점 3개를 따로 둠 → RecalculateNormals가 면 normal을 줌
     void Tri(Vector3 a, Vector3 b, Vector3 c, Vector3 facing)
     {
         Vector3 n = Vector3.Cross(b - a, c - a);
@@ -254,7 +254,6 @@ public class Final_MountainMesh : MonoBehaviour
         n.Normalize();
         int s = V.Count;
         V.Add(a); V.Add(b); V.Add(c);
-        N.Add(n); N.Add(n); N.Add(n);
         // UV: 윗면은 xz, 옆면은 xy
         bool flat = Mathf.Abs(n.y) > 0.5f;
         UV.Add(flat ? new Vector2(a.x, a.z) * 0.05f : new Vector2(a.x, a.y) * 0.05f);
